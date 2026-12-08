@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>7-11 外食蛋白質 CP 值統計分析與智能配餐決策系統</title>
+  <!-- 載入 Chart.js CDN（完全符合課程簡報技術規格） -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-color: #f3f4f6;
+      --card-bg: #ffffff;
+      --primary: #008060; /* 7-11 經典綠調 */
+      --primary-hover: #00664d;
+      --accent: #f59e0b;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --border-color: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      padding: 24px 16px;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    /* 頁首區塊 */
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #111827;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      font-size: 15px;
+      color: var(--text-muted);
+    }
+
+    /* 白色圓角卡片（符合課程視覺規格） */
+    .card {
+      background-color: var(--card-bg);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      margin-bottom: 24px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    /* 圖表切換按鈕列 */
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: #ffffff;
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn:hover {
+      background-color: #f9fafb;
+    }
+
+    .btn.active {
+      background-color: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: #ffffff;
+      border: none;
+      padding: 10px 20px;
+      font-size: 15px;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    /* 圖表容器 */
+    .chart-wrapper {
+      position: relative;
+      height: 380px;
+      width: 100%;
+    }
+
+    .chart-note {
+      margin-top: 14px;
+      padding: 12px 16px;
+      background-color: #ecfdf5;
+      border-left: 4px solid var(--primary);
+      border-radius: 6px;
+      font-size: 14px;
+      color: #065f46;
+    }
+
+    /* 雙欄網格：互動輸入區 */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 768px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .chart-wrapper {
+        height: 300px;
+      }
+    }
+
+    /* 表單控制項 */
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #374151;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(0, 128, 96, 0.12);
+    }
+
+    /* 推薦組合結果卡片 */
+    .combo-result {
+      margin-top: 16px;
+      padding: 16px;
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+
+    .combo-badge {
+      display: inline-block;
+      background-color: #fef3c7;
+      color: #92400e;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .combo-list {
+      list-style: none;
+      margin: 10px 0;
+    }
+
+    .combo-list li {
+      padding: 6px 0;
+      border-bottom: 1px dashed #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+
+    .combo-list li:last-child {
+      border-bottom: none;
+    }
+
+    .combo-summary {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 2px solid #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      color: var(--primary);
+      font-size: 15px;
+    }
+
+    /* 資料表 */
+    .table-responsive {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    th {
+      background-color: #f9fafb;
+      font-weight: 700;
+      color: #374151;
+    }
+
+    .cp-highlight {
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .btn-del {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: none;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .btn-del:hover {
+      background: #fecaca;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>7-11 外食蛋白質 CP 值統計分析與智能配餐網</h1>
+    <p>透過「每百元蛋白質克數」標準化指標與互動式統計圖表，做出可負責的飲食採購決策</p>
+  </header>
+
+  <!-- 區塊 1：互動式統計圖表卡片 -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title" id="chartHeading">常見 7-11 外食「每百元蛋白質含量 (CP值)」比較</div>
+      <div class="btn-group">
+        <button class="btn active" onclick="switchChart('bar', this)">長條圖（比較 CP 值）</button>
+        <button class="btn" onclick="switchChart('pie', this)">圓餅圖（黃金餐蛋白佔比）</button>
+        <button class="btn" onclick="switchChart('line', this)">折線圖（一週攝取趨勢）</button>
+      </div>
+    </div>
+
+    <div class="chart-wrapper">
+      <canvas id="mainChart"></canvas>
+    </div>
+
+    <div class="chart-note" id="chartInsight">
+      <strong>統計決策洞察（長條圖 — 類別比較）：</strong>茶葉蛋（53.8g/百元）與無加糖高纖豆漿（53.0g/百元）CP 值高居前二，是肉鬆御飯糰（18.6g/百元）的 <strong>2.89 倍</strong>。單價 89 元的健身餐盒雖總蛋白高，但換算每百元效益反而低於 59 元即食雞胸肉。
+    </div>
+  </div>
+
+  <!-- 區塊 2：雙向互動輸入區 -->
+  <div class="grid-2">
+    <!-- 左側：預算與蛋白質目標配餐計算機 -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">1. 預算與目標蛋白質配餐計算機</div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="budgetInput">餐費預算上限（元）</label>
+          <input type="number" id="budgetInput" value="110" min="20" max="500">
+        </div>
+        <div class="form-group">
+          <label for="targetProteinInput">目標蛋白質需求（克）</label>
+          <input type="number" id="targetProteinInput" value="35" min="5" max="150">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="calorieLimitInput">熱量上限篩選（大卡，選填）</label>
+        <input type="number" id="calorieLimitInput" value="500" min="100" max="1500">
+      </div>
+      <button class="btn btn-primary" style="width: 100%;" onclick="calculateBestCombo()">計算最佳 CP 值餐點組合</button>
+
+      <div class="combo-result" id="comboOutput">
+        <!-- 動態顯示配餐結果 -->
+      </div>
+    </div>
+
+    <!-- 右側：自訂新增商品至資料庫（即時連動圖表） -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">2. 新增實測商品（即時更新統計圖）</div>
+      </div>
+      <div class="form-group">
+        <label for="newName">商品名稱</label>
+        <input type="text" id="newName" placeholder="例如：7-11 溫泉蛋(2入) 或 麥當勞大麥克">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="newCategory">商品分類</label>
+          <select id="newCategory">
+            <option value="熟食蛋類">熟食蛋類</option>
+            <option value="飲品">飲品</option>
+            <option value="即食肉品">即食肉品</option>
+            <option value="鮮食便當">鮮食便當</option>
+            <option value="三明治/飯糰">三明治/飯糰</option>
+            <option value="其他外食">其他外食</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="newPrice">售價（元）</label>
+          <input type="number" id="newPrice" placeholder="例如：46" min="1">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="newProtein">蛋白質含量（克）</label>
+          <input type="number" id="newProtein" step="0.1" placeholder="例如：12.6" min="0.1">
+        </div>
+        <div class="form-group">
+          <label for="newCalories">總熱量（大卡）</label>
+          <input type="number" id="newCalories" placeholder="例如：142" min="1">
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width: 100%;" onclick="addFoodItem()">加入資料庫並重繪圖表</button>
+    </div>
+  </div>
+
+  <!-- 區塊 3：完整實測資料庫明細表 -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">3. 7-11 實測商品營養與 CP 值資料庫（可即時增刪）</div>
+      <button class="btn" onclick="resetDefaultData()">還原預設 10 筆資料</button>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>商品名稱</th>
+            <th>分類</th>
+            <th>售價 (元)</th>
+            <th>蛋白質 (g)</th>
+            <th>熱量 (kcal)</th>
+            <th>每百元蛋白質 (g/百元)</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="foodTableBody">
+          <!-- 動態產生資料列 -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 預設 7-11 實測資料陣列
+  const defaultFoodData = [
+    { name: "所長/一般茶葉蛋", category: "熟食蛋類", price: 13, protein: 7.0, calories: 75 },
+    { name: "統一無加糖高纖豆漿", category: "飲品", price: 20, protein: 10.6, calories: 162 },
+    { name: "義美無加糖厚濃黑豆奶", category: "飲品", price: 25, protein: 13.1, calories: 186 },
+    { name: "大成嫩雞胸(原味)", category: "即食肉品", price: 59, protein: 22.4, calories: 115 },
+    { name: "21Plus香草烤雞胸", category: "即食肉品", price: 59, protein: 21.8, calories: 122 },
+    { name: "統一無加糖豆漿(450ml)", category: "飲品", price: 25, protein: 9.0, calories: 145 },
+    { name: "紐奧良烤雞三明治", category: "三明治/飯糰", price: 49, protein: 13.2, calories: 265 },
+    { name: "蔥鹽烤雞健身G肉餐盒", category: "鮮食便當", price: 89, protein: 23.1, calories: 485 },
+    { name: "7-11鮪魚御飯糰", category: "三明治/飯糰", price: 30, protein: 6.5, calories: 215 },
+    { name: "7-11肉鬆御飯糰", category: "三明治/飯糰", price: 28, protein: 5.2, calories: 230 }
+  ];
+
+  let foodList = JSON.parse(JSON.stringify(defaultFoodData));
+  let currentChartType = 'bar';
+  let chartInstance = null;
+
+  const paletteColors = [
+    '#008060', '#10b981', '#059669', '#3b82f6', '#6366f1',
+    '#8b5cf6', '#f59e0b', '#f97316', '#ef4444', '#64748b',
+    '#14b8a6', '#ec4899'
+  ];
+
+  // 計算每百元蛋白質 (CP值)
+  function getCPValue(item) {
+    return Number(((item.protein / item.price) * 100).toFixed(1));
+  }
+
+  // 渲染資料表
+  function renderTable() {
+    const tbody = document.getElementById('foodTableBody');
+    tbody.innerHTML = '';
+
+    // 依 CP 值由高到低排序顯示
+    const sorted = [...foodList].map((item, idx) => ({ ...item, origIndex: idx }))
+                                .sort((a, b) => getCPValue(b) - getCPValue(a));
+
+    sorted.forEach(item => {
+      const cp = getCPValue(item);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${item.name}</strong></td>
+        <td>${item.category}</td>
+        <td>${item.price} 元</td>
+        <td>${item.protein} g</td>
+        <td>${item.calories} kcal</td>
+        <td class="cp-highlight">${cp} g</td>
+        <td><button class="btn-del" onclick="deleteFoodItem(${item.origIndex})">刪除</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // 繪製或更新 Chart.js 圖表
+  function renderChart() {
+    const ctx = document.getElementById('mainChart').getContext('2d');
+    if (chartInstance) {
+      chartInstance.destroy();
+    }
+
+    const headingEl = document.getElementById('chartHeading');
+    const insightEl = document.getElementById('chartInsight');
+
+    if (currentChartType === 'bar') {
+      headingEl.textContent = '常見 7-11 外食「每百元蛋白質含量 (CP值)」比較';
+      insightEl.innerHTML = '<strong>統計決策洞察（長條圖 — 類別比較）：</strong>長條圖清楚呈現各品項 CP 值高低排序。高纖豆漿與茶葉蛋每百元可提供超過 53g 蛋白質，遠勝精緻澱粉類御飯糰（約 18~21g）。';
+
+      const sorted = [...foodList].sort((a, b) => getCPValue(b) - getCPValue(a));
+      const labels = sorted.map(item => item.name);
+      const dataValues = sorted.map(item => getCPValue(item));
+
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: '每百元蛋白質克數 (g / 百元)',
+            data: dataValues,
+            backgroundColor: labels.map((_, i) => paletteColors[i % paletteColors.length]),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: Math.max(60, Math.ceil(Math.max(...dataValues) / 10) * 10),
+              title: { display: true, text: '每百元蛋白質 (克)' }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                afterLabel: function(context) {
+                  const item = sorted[context.dataIndex];
+                  return `售價: ${item.price}元 | 單份蛋白: ${item.protein}g | 熱量: ${item.calories}kcal`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+    } else if (currentChartType === 'pie') {
+      headingEl.textContent = '105 元黃金高蛋白套餐「蛋白質來源佔比」';
+      insightEl.innerHTML = '<strong>統計決策洞察（圓餅圖 — 結構比例）：</strong>一餐花費 105 元（即食雞胸肉 1 份 + 茶葉蛋 2 顆 + 無糖高纖豆漿 1 瓶），共攝取 <strong>47.0g 蛋白質</strong>，其中雞胸肉貢獻近半（47.7%），飲品與蛋類補足其餘一半。';
+
+      chartInstance = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: [
+            '大成嫩雞胸 1份 (22.4g)',
+            '所長茶葉蛋 2顆 (14.0g)',
+            '無加糖高纖豆漿 1瓶 (10.6g)'
+          ],
+          datasets: [{
+            data: [22.4, 14.0, 10.6],
+            backgroundColor: ['#008060', '#f59e0b', '#3b82f6'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom' },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const val = context.parsed;
+                  const pct = ((val / 47.0) * 100).toFixed(1);
+                  return `${context.label} — 佔總蛋白質 ${pct}%`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+    } else if (currentChartType === 'line') {
+      headingEl.textContent = '一週外食蛋白質每日攝取追蹤趨勢（目標：75g/日）';
+      insightEl.innerHTML = '<strong>統計決策洞察（折線圖 — 連續趨勢）：</strong>觀察週一至週日攝取變化，週三因僅吃御飯糰與三明治導致蛋白質跌破 55g；週四起導入「豆漿＋茶葉蛋」採購策略後，連續四天穩定達標 75g 以上。';
+
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: ['週一', '週二', '週三', '週四', '週五', '週六', '週日'],
+          datasets: [
+            {
+              label: '實際蛋白質攝取量 (g)',
+              data: [68, 72, 52, 81, 86, 79, 84],
+              borderColor: '#008060',
+              backgroundColor: 'rgba(0, 128, 96, 0.12)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 5,
+              pointBackgroundColor: '#008060'
+            },
+            {
+              label: '每日建議最低目標線 (75g)',
+              data: [75, 75, 75, 75, 75, 75, 75],
+              borderColor: '#ef4444',
+              borderDash: [6, 6],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 110,
+              title: { display: true, text: '每日攝取蛋白質 (克)' }
+            }
+          }
+        }
+      });
+    }
+  }
+
+  // 切換圖表按鈕事件
+  function switchChart(type, btnElement) {
+    currentChartType = type;
+    document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
+    btnElement.classList.add('active');
+    renderChart();
+  }
+
+  // 新增自訂商品
+  function addFoodItem() {
+    const name = document.getElementById('newName').value.trim();
+    const category = document.getElementById('newCategory').value;
+    const price = parseFloat(document.getElementById('newPrice').value);
+    const protein = parseFloat(document.getElementById('newProtein').value);
+    const calories = parseFloat(document.getElementById('newCalories').value) || 0;
+
+    if (!name || isNaN(price) || price <= 0 || isNaN(protein) || protein <= 0) {
+      alert('請完整輸入「商品名稱」、「大於 0 的售價」與「蛋白質克數」！');
+      return;
+    }
+
+    foodList.push({ name, category, price, protein, calories });
+
+    // 清空輸入框
+    document.getElementById('newName').value = '';
+    document.getElementById('newPrice').value = '';
+    document.getElementById('newProtein').value = '';
+    document.getElementById('newCalories').value = '';
+
+    // 切換回長條圖顯示最新結果
+    currentChartType = 'bar';
+    document.querySelectorAll('.btn-group .btn').forEach((b, idx) => {
+      b.classList.toggle('active', idx === 0);
+    });
+
+    renderTable();
+    renderChart();
+    calculateBestCombo();
+  }
+
+  // 刪除商品
+  function deleteFoodItem(index) {
+    if (foodList.length <= 1) {
+      alert('至少需保留一筆商品資料！');
+      return;
+    }
+    foodList.splice(index, 1);
+    renderTable();
+    renderChart();
+    calculateBestCombo();
+  }
+
+  // 還原預設資料
+  function resetDefaultData() {
+    foodList = JSON.parse(JSON.stringify(defaultFoodData));
+    renderTable();
+    renderChart();
+    calculateBestCombo();
+  }
+
+  // 預算與蛋白質目標最佳化配餐演算法（貪婪最佳 CP 值組合，同品項最多選 2 份以符合真實飲食多樣性）
+  function calculateBestCombo() {
+    const budget = parseFloat(document.getElementById('budgetInput').value) || 100;
+    const targetProtein = parseFloat(document.getElementById('targetProteinInput').value) || 30;
+    const maxCalories = parseFloat(document.getElementById('calorieLimitInput').value) || 9999;
+
+    const outputDiv = document.getElementById('comboOutput');
+
+    // 依 CP 值由高到低排序
+    const sorted = [...foodList].sort((a, b) => getCPValue(b) - getCPValue(a));
+
+    let remainingBudget = budget;
+    let remainingCalories = maxCalories;
+    let totalProtein = 0;
+    let totalCost = 0;
+    let totalCal = 0;
+    const selectedItems = [];
+
+    // 第一輪：依 CP 值由高到低挑選，每種商品最多 2 份（避免全買 8 顆茶葉蛋不切實際）
+    for (const item of sorted) {
+      let count = 0;
+      while (
+        count < 2 &&
+        item.price <= remainingBudget &&
+        item.calories <= remainingCalories &&
+        totalProtein < targetProtein
+      ) {
+        selectedItems.push(item);
+        remainingBudget -= item.price;
+        remainingCalories -= item.calories;
+        totalProtein += item.protein;
+        totalCost += item.price;
+        totalCal += item.calories;
+        count++;
+      }
+    }
+
+    // 若還沒達到目標蛋白質且還有預算，放寬每項上限再補齊
+    if (totalProtein < targetProtein) {
+      for (const item of sorted) {
+        while (
+          item.price <= remainingBudget &&
+          item.calories <= remainingCalories &&
+          totalProtein < targetProtein
+        ) {
+          selectedItems.push(item);
+          remainingBudget -= item.price;
+          remainingCalories -= item.calories;
+          totalProtein += item.protein;
+          totalCost += item.price;
+          totalCal += item.calories;
+        }
+      }
+    }
+
+    if (selectedItems.length === 0) {
+      outputDiv.innerHTML = `<p style="color:#b91c1c;font-size:14px;">目前預算（${budget} 元）或熱量上限過低，無法購入資料庫中的任何商品，請調高預算再試一次。</p>`;
+      return;
+    }
+
+    // 統計同品項數量
+    const grouped = {};
+    selectedItems.forEach(item => {
+      if (!grouped[item.name]) {
+        grouped[item.name] = { ...item, qty: 0 };
+      }
+      grouped[item.name].qty += 1;
+    });
+
+    const isGoalMet = totalProtein >= targetProtein;
+    const statusBadge = isGoalMet
+      ? `<span class="combo-badge" style="background:#dcfce7;color:#166534;">已達成蛋白質目標！</span>`
+      : `<span class="combo-badge">預算內最高蛋白質組合（距目標差 ${(targetProtein - totalProtein).toFixed(1)}g）</span>`;
+
+    let listHtml = '<ul class="combo-list">';
+    Object.values(grouped).forEach(g => {
+      listHtml += `
+        <li>
+          <span>${g.name} × <strong>${g.qty}</strong></span>
+          <span>${g.price * g.qty} 元 / ${(g.protein * g.qty).toFixed(1)}g 蛋白</span>
+        </li>
+      `;
+    });
+    listHtml += '</ul>';
+
+    outputDiv.innerHTML = `
+      ${statusBadge}
+      ${listHtml}
+      <div class="combo-summary">
+        <span>總花費：${totalCost} 元（剩 ${budget - totalCost} 元）</span>
+        <span>總蛋白質：${totalProtein.toFixed(1)} g（${totalCal} kcal）</span>
+      </div>
+    `;
+  }
+
+  // 頁面載入初始化
+  window.onload = function() {
+    renderTable();
+    renderChart();
+    calculateBestCombo();
+  };
+</script>
+
+</body>
+</html>
+```
+
+這個可互動網站已經完整建置完成，包含雙向輸入功能與三種統計圖表切換：
+
+1. **互動輸入功能一｜預算與目標蛋白質配餐計算機**：只要輸入「餐費預算上限」、「目標蛋白質需求」與「熱量上限」，系統會自動依據每百元蛋白質 CP 值排序，計算出最划算的 7-11 餐點組合（並限制單一品項數量，避免出現「全買 8 顆茶葉蛋」的不切實際組合）。
+2. **互動輸入功能二｜自訂新增實測商品**：上台 Demo 或自己去超商調查新商品時，可以直接在網頁輸入品名、價格、蛋白質與熱量，按下按鈕後**上方長條圖與下方資料庫表格會即時重繪更新**。
+3. **三種統計圖表切換**：一鍵切換**長條圖（比較 CP 值）**、**圓餅圖（黃金餐蛋白佔比）**與**折線圖（一週攝取趨勢）**，完全對齊簡報中的圖表選擇邏輯。
+
+你可以直接下載並用瀏覽器打開這個 `index.html` 檔案進行測試與截圖；需要我接著幫你產出包含「AI 工具、下達指令、困難說明、自學重點」的完整簡報嗎？
